@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>本地服务管理器 · 本机项目</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><rect x='8' y='10' width='16' height='3' rx='1.5' fill='white'/><rect x='8' y='16' width='11' height='3' rx='1.5' fill='white' opacity='.8'/><rect x='8' y='22' width='7' height='3' rx='1.5' fill='white' opacity='.6'/></svg>" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="4" rx="2" fill="currentColor" />
+            <rect x="3" y="10" width="12" height="4" rx="2" fill="currentColor" opacity=".75" />
+            <rect x="3" y="16" width="7" height="4" rx="2" fill="currentColor" opacity=".5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>本地服务管理器</h1>
+          <p>按 project-hub 台账管理本机项目的启停与打包</p>
+        </div>
+      </div>
+
+      <div class="metrics" id="metrics">
+        <div class="metric"><span class="metric-num" id="mRunning">0</span><span class="metric-label">运行中</span></div>
+        <div class="divider"></div>
+        <div class="metric"><span class="metric-num muted" id="mStopped">0</span><span class="metric-label">已停止</span></div>
+        <div class="divider"></div>
+        <div class="metric"><span class="metric-num danger" id="mError">0</span><span class="metric-label">异常</span></div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn ghost" id="btnFind" title="快速查找项目（Ctrl+K）">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14" stroke-linecap="round"/></svg>
+          查找
+          <kbd class="btn-kbd">Ctrl K</kbd>
+        </button>
+        <button class="btn ghost" id="btnConfig" title="直接编辑 services.json（保存后热重载，不用重启面板）">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 2.5h-3v11h9V6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 1.9l1.3 1.3-4.6 4.6-1.7.4.4-1.7z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          配置
+        </button>
+        <button class="btn ghost" id="btnRefresh" title="立即刷新状态">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2v3h-3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          刷新
+        </button>
+        <button class="btn primary" id="btnStartAll">全部启动</button>
+        <button class="btn ghost danger-text" id="btnStopAll">全部停止</button>
+        <button class="btn ghost" id="btnBuildAll">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 11V2M4.5 5.5 8 2l3.5 3.5M2.5 11v2.5h11V11" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          全部打包
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="scene-bar" id="sceneBar" hidden>
+        <div class="scene-head">
+          <span class="scene-title">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+            工作台 / 场景
+          </span>
+          <span class="scene-hint" id="sceneHint">按依赖顺序启停整组服务</span>
+          <button class="btn tiny ghost" id="btnSceneEdit" title="新建、编辑场景与服务顺序">管理场景</button>
+        </div>
+        <div class="scene-list" id="sceneList"></div>
+      </section>
+
+      <section class="infra-bar">
+        <span class="infra-title">依赖组件</span>
+        <div class="infra-list" id="infraList"></div>
+        <span class="infra-hint">仅探测，不负责启停</span>
+      </section>
+
+      <section class="browse-bar">
+        <div class="browse-left">
+          <input type="search" id="svcSearch" class="input browse-search" placeholder="搜索项目名 / 路径 / 技术栈 / 分支" />
+          <div class="chips" id="statusChips">
+            <button class="chip active" data-filter="all">全部</button>
+            <button class="chip" data-filter="running">运行中</button>
+            <button class="chip" data-filter="buildable">可打包</button>
+            <button class="chip" data-filter="dirty">有改动</button>
+          </div>
+        </div>
+        <div class="browse-right">
+          <span class="browse-count" id="svcCount"></span>
+          <button class="btn tiny ghost" id="btnToggleGroups">折叠全部</button>
+        </div>
+      </section>
+
+      <section class="source-bar" id="sourceBar">
+        <span class="source-dot" id="sourceDot"></span>
+        <span class="source-text" id="sourceText">数据来源：读取中…</span>
+        <button class="btn tiny ghost" id="btnReloadSource" title="立即从 project-hub 台账重新拉取项目清单">同步台账</button>
+      </section>
+
+      <div id="groups"></div>
+
+      <p class="foot-note" id="footNote"></p>
+      <p class="foot-note lan-note" id="lanNote" hidden></p>
+    </main>
+
+    <aside class="drawer" id="drawer" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <h2 id="drawerName">日志</h2>
+          <p id="drawerMeta"></p>
+        </div>
+        <button class="icon-btn" id="drawerClose" title="关闭">
+          <svg viewBox="0 0 16 16" width="16" height="16" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="diag-banner" id="diagBanner" hidden>
+        <div class="diag-banner-main">
+          <b class="js-ddtitle"></b>
+          <p class="js-dddetail"></p>
+        </div>
+        <button class="btn tiny primary js-ddfix" data-act="diag-fix" hidden></button>
+      </div>
+
+      <div class="tabs" id="logTabs">
+        <button class="tab active" data-tab="console">控制台输出</button>
+        <button class="tab" data-tab="build">打包输出</button>
+        <button class="tab" data-tab="file">应用日志文件</button>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="logFilter" class="input" placeholder="过滤关键字，如 ERROR、端口、类名" />
+        <label class="switch"><input type="checkbox" id="autoScroll" checked /><span>自动滚动</span></label>
+        <button class="btn tiny ghost" id="clearLog">清空</button>
+        <a class="btn tiny ghost" id="downloadLog" href="#" download>下载</a>
+      </div>
+
+      <div class="filebar" id="fileBar" hidden>
+        <select id="fileSelect" class="input"></select>
+        <button class="btn tiny ghost" id="fileRefresh">读取</button>
+      </div>
+
+      <pre class="log-body" id="logBody"></pre>
+      <div class="log-status" id="logStatus"></div>
+    </aside>
+
+    <aside class="drawer" id="debugDrawer" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <h2>服务调试</h2>
+          <p id="debugMeta">选择要调试的服务</p>
+        </div>
+        <button class="icon-btn" id="debugClose" title="关闭">
+          <svg viewBox="0 0 16 16" width="16" height="16" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="tabs" id="debugTabs">
+        <button class="tab active" data-tab="health">健康探测</button>
+        <button class="tab" data-tab="proxy">接口调试</button>
+        <button class="tab" data-tab="env">运行配置</button>
+      </div>
+
+      <div class="debug-pane" data-pane="health">
+        <div class="debug-toolbar">
+          <select id="debugServiceSel" class="input"></select>
+          <button class="btn ghost tiny" id="debugHealthRun">探测</button>
+        </div>
+        <div class="debug-body" id="debugHealthBody"><div class="debug-empty">选择一个服务，点「探测」查看健康端点响应。</div></div>
+      </div>
+
+      <div class="debug-pane" data-pane="proxy" hidden>
+        <div class="debug-toolbar">
+          <select id="proxyMethod" class="input" style="width:80px">
+            <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option><option>PATCH</option>
+          </select>
+          <select id="proxyService" class="input"></select>
+          <input type="text" id="proxyPath" class="input" placeholder="/api/..." style="flex:1" />
+          <button class="btn primary tiny" id="proxySend">发送</button>
+        </div>
+        <textarea id="proxyBody" class="debug-textarea" placeholder="请求体（JSON，POST/PUT 用）"></textarea>
+        <div class="debug-body" id="proxyResult"><div class="debug-empty">构造请求打到本机服务，响应会显示在这里（含状态码、耗时、体积）。</div></div>
+      </div>
+
+      <div class="debug-pane" data-pane="env" hidden>
+        <div class="debug-toolbar">
+          <select id="debugEnvSel" class="input"></select>
+          <select id="debugEnvFile" class="input" style="max-width:140px"></select>
+          <button class="btn ghost tiny" id="debugEnvRun">读取</button>
+        </div>
+        <div class="env-toolbar">
+          <button class="btn primary tiny" id="envSave">保存</button>
+          <button class="btn ghost tiny" id="envReload" title="丢弃编辑，重新从磁盘读取">重新读取</button>
+          <button class="btn ghost tiny" id="envBackup" title="载入上次保存前的备份（.bak）">载入备份</button>
+          <span class="env-hint" id="envHint"></span>
+        </div>
+        <textarea id="envText" class="config-editor env-editor" spellcheck="false" autocomplete="off"
+                  placeholder="选择服务与文件后读取；密码类已脱敏，改动后保存"></textarea>
+        <div class="env-note" id="envNote"></div>
+      </div>
+    </aside>
+
+    <div class="palette-mask" id="paletteMask" hidden></div>
+    <div class="palette" id="palette" hidden role="dialog" aria-modal="true" aria-label="查找项目">
+      <div class="palette-bar">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14" stroke-linecap="round"/></svg>
+        <input id="paletteInput" class="palette-input" autocomplete="off" spellcheck="false"
+               placeholder="查找项目：名称 / 路径 / 分支 / 端口，空格分隔多个关键词" />
+        <button class="icon-btn" id="paletteClose" title="关闭（Esc）" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="palette-list" id="paletteList"></div>
+      <div class="palette-foot" id="paletteFoot"></div>
+    </div>
+
+    <aside class="drawer config-drawer" id="configDrawer" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <h2>配置文件</h2>
+          <p id="configPath">services.json</p>
+        </div>
+        <button class="icon-btn" id="configClose" title="关闭">
+          <svg viewBox="0 0 16 16" width="16" height="16" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="toolbar cfg-toolbar">
+        <button class="btn primary tiny" id="cfgSave">保存并热重载</button>
+        <button class="btn tiny ghost" id="cfgReload" title="丢弃编辑，重新从磁盘读取">重新读取</button>
+        <button class="btn tiny ghost" id="cfgBackup" title="载入上次保存前的备份（services.json.bak）">载入备份</button>
+        <button class="btn tiny ghost" id="cfgFormat" title="把 JSON 重新缩进对齐">格式化</button>
+        <span class="cfg-hint" id="cfgHint"></span>
+      </div>
+
+      <div class="cfg-main">
+        <div class="cfg-editor-wrap">
+          <textarea id="cfgText" class="config-editor" spellcheck="false" autocomplete="off"
+                    placeholder="services.json 原文"></textarea>
+        </div>
+        <div class="cfg-side">
+          <div class="cfg-block">
+            <h3>当前生效</h3>
+            <div class="cfg-kv" id="cfgEffective"><div class="cfg-empty">读取中…</div></div>
+          </div>
+          <div class="cfg-block">
+            <h3>会怎么生效</h3>
+            <ul class="cfg-notes" id="cfgNotes"></ul>
+          </div>
+          <details class="cfg-block cfg-gen">
+            <summary>给项目配档位（生成片段）</summary>
+            <select id="cfgGenSvc" class="input"></select>
+            <div class="cfg-gen-row">
+              <button class="btn tiny ghost" id="cfgGenMake">生成片段</button>
+              <button class="btn tiny ghost" id="cfgGenCopy">复制</button>
+            </div>
+            <pre class="cfg-sample" id="cfgSample">选一个项目，生成可以直接粘进 overrides 的片段</pre>
+          </details>
+        </div>
+      </div>
+    </aside>
+
+    <aside class="drawer scene-drawer" id="sceneDrawer" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <h2>工作台 / 场景</h2>
+          <p id="sceneDrawerMeta">把常用服务按依赖顺序编成一组，一键启停</p>
+        </div>
+        <button class="icon-btn" id="sceneClose" title="关闭">
+          <svg viewBox="0 0 16 16" width="16" height="16" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="scene-toolbar">
+        <button class="btn primary tiny" id="sceneNew">新建场景</button>
+        <button class="btn tiny ghost" id="sceneQuick">按类型快速建 3 个</button>
+        <button class="btn tiny ghost" id="sceneReload" title="从磁盘重新读取 scenes.json">重新读取</button>
+        <button class="btn tiny ghost" id="sceneBackup" title="载入 scenes.json.bak">载入备份</button>
+        <span class="cfg-hint" id="sceneHintText"></span>
+      </div>
+
+      <div class="scene-editor">
+        <div class="scene-list-pane" id="sceneEditList"></div>
+        <div class="scene-detail" id="sceneDetail">
+          <div class="scene-empty">左侧选一个场景，或点「新建场景」。</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="drawer-mask" id="drawerMask" hidden></div>
+    <div class="drawer-mask" id="debugMask" hidden></div>
+    <div class="drawer-mask" id="configMask" hidden></div>
+    <div class="drawer-mask" id="sceneMask" hidden></div>
+    <div class="toasts" id="toasts"></div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

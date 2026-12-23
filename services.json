@@ -1,0 +1,77 @@
+{
+
+  "managerPort": 4300,
+
+  "managerHost": "0.0.0.0",
+
+  "logDir": ".logs",
+
+  "env": {
+
+    "JAVA_HOME": "D:/java/jdk-17.0.7",
+
+    "MAVEN_HOME": "D:/Program Files/apache-maven-3.9.9"
+
+  },
+
+  "node": {
+
+    "root": "D:/Users/Administrator/AppData/Roaming/nvm",
+
+    "legacyVersion": "16.14.2"
+
+  },
+
+  "source": {
+
+    "type": "hub",
+
+    "url": "http://127.0.0.1:4400",
+
+    "refreshMs": 60000,
+
+    "timeoutMs": 8000,
+
+    "exclude": [
+
+      "node_modules"
+
+    ],
+
+    "maxServices": 0
+
+  },
+
+  "overrides": {},
+
+  "services": [],
+
+  "infra": [
+
+    {
+
+      "id": "mysql",
+
+      "name": "MySQL",
+
+      "port": 3306,
+
+      "note": "业务库（本机或内网实例；面板只探测，不负责启停）"
+
+    },
+
+    {
+
+      "id": "redis",
+
+      "name": "Redis",
+
+      "port": 6379,
+
+      "note": "缓存 / 会话（未启动时部分接口会报错）"
+
+    }
+
+  ]
+
+}

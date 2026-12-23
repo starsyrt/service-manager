@@ -1,0 +1,16 @@
+.logs/
+*.png
+
+.ports.json
+
+# 面板保存配置时自动生成的上一次备份
+services.json.bak
+services.json.tmp
+
+# 场景 / 工作台数据（本机使用，含本机项目 id）
+scenes.json
+scenes.json.bak
+scenes.json.tmp
+
+# WorkBuddy 会话记忆 / 本地工作数据（不入库）
+.workbuddy/
